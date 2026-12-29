@@ -1,0 +1,4 @@
+config:
+  default: true
+  # A paragraph is one line, however long.
+  MD013: false

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Installs LouCoder on a Mac, or brings it up to date: gets the programs it needs
+# that are missing, then this repo, and runs setup. README.md has the line to
+# paste. Safe to run again.
+set -euo pipefail
+repo="${LOUCODER_REPO:-https://github.com/owenw2k/pookie-lab-loucoder}"
+source="$HOME/.local/share/loucoder/source"
+applications="${APPLICATIONS:-/Applications}"
+# Where Homebrew puts itself, on Apple and on Intel Macs.
+brew_places="${BREW_PLACES:-/opt/homebrew/bin/brew /usr/local/bin/brew}"
+# This script comes in through a pipe, so questions are asked at the terminal.
+terminal="${TERMINAL:-/dev/tty}"
+profile="$HOME/.zprofile"
+
+die() { echo "install: $*" >&2; exit 1; }
+# Adds a line to what new terminals run, once, and never onto the end of another.
+in_new_terminals() {
+  ! grep -qsxF "$1" "$profile" || return 0
+  [ ! -s "$profile" ] || [ -z "$(tail -c 1 "$profile")" ] || echo >> "$profile"
+  echo "$1" >> "$profile"
+}
+# Whether a program is here and does what setup needs. macOS has a git that only
+# asks for Apple's developer tools, and a Node can be too old.
+works() {
+  case "$1" in
+    node) node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 12) ? 0 : 1)' ;;
+    *) "$1" --version ;;
+  esac >/dev/null 2>&1
+}
+# Finds Homebrew, also when this terminal does not know it yet.
+find_brew() {
+  local place
+  command -v brew >/dev/null 2>&1 && return
+  for place in $brew_places; do
+    [ -x "$place" ] || continue
+    eval "$("$place" shellenv)"
+    in_new_terminals "eval \"\$($place shellenv)\""
+    return
+  done
+  return 1
+}
+
+# All in a function, so that half a download runs nothing.
+main() {
+  [ "$(uname)" = Darwin ] || die "this works on a Mac only for now"
+  before="$PATH"
+
+  if ! find_brew; then
+    echo "+ Homebrew, which installs the other programs. Type your Mac's password when it asks (nothing shows while you type), and press Return when it says so."
+    homebrew="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" \
+      || die "could not download Homebrew; check the network and run this again"
+    /bin/bash -c "$homebrew" < "$terminal" || die "could not install Homebrew; it says why above"
+    find_brew || die "Homebrew is installed but cannot be found; open a new terminal and run this again"
+  fi
+  for program in git jq node uv; do
+    ! works "$program" || continue
+    echo "+ brew install $program"
+    brew install --quiet "$program" < "$terminal" || die "could not install $program; Homebrew says why above"
+    # Ahead of the one that does not do.
+    PATH="$(brew --prefix "$program")/bin:$PATH"
+  done
+  if [ ! -d "$applications/Tailscale.app" ] && ! command -v tailscale >/dev/null 2>&1; then
+    echo "+ brew install --cask tailscale-app (the private network that LouCoder is on)"
+    brew install --quiet --cask tailscale-app < "$terminal" || die "could not install Tailscale; Homebrew says why above"
+    open "$applications/Tailscale.app" || true
+  fi
+
+  echo "+ LouCoder, from $repo"
+  if [ -d "$source/.git" ]; then
+    git -C "$source" fetch --quiet --depth 1 "$repo" main && git -C "$source" reset --quiet --hard FETCH_HEAD
+  else
+    git clone --quiet --depth 1 --branch main "$repo" "$source"
+  fi || die "could not download LouCoder; check the network and run this again"
+  export PATH="$HOME/.local/bin:$PATH"
+  "$source/setup" < "$terminal" || die "LouCoder is not set up yet; do what it says above, then run this again"
+
+  case ":$before:" in
+    *":$HOME/.local/bin:"*) ;;
+    *)
+      # shellcheck disable=SC2016 # each new terminal expands it
+      in_new_terminals 'export PATH="$HOME/.local/bin:$PATH"'
+      echo "Open a new terminal before you run opencode."
+      ;;
+  esac
+}
+main

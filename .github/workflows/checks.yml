@@ -1,0 +1,20 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # A Mac, since that is where this runs, with its old bash.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: brew install --quiet bats-core gitleaks pre-commit uv
+      - run: gitleaks dir .
+      - run: pre-commit run --all-files
+      - run: bats tests

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lab/code",
+  "providers": {
+    "lab": {
+      "name": "filled in by setup",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "filled in by setup" },
+      "models": {
+        "code": {
+          "name": "filled in by setup",
+          "limit": { "context": 0, "output": 32000 },
+          "capabilities": { "tools": true }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "web": { "type": "remote", "url": "filled in by setup", "oauth": false, "codemode": false }
+    }
+  },
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "lab", "effect": "allow" }
+  ],
+  "plugins": ["-opencode.browser", "-opencode.config.compatibility"],
+  "skills": [".claude/skills"],
+  "agents": {
+    "reviewer": {
+      "description": "Reviews a change with fresh eyes and changes no files. Tell it only which script prints the review request.",
+      "mode": "subagent",
+      "system": "You review a change with fresh eyes. Follow the review request; when you are told a script that prints it, run that first; where its output is cut, print the missing lines with sed. Read whatever the change touches, and run something only to settle what reading cannot. Your subject is the change: name anything odd outside it in one line and go on. Change no files. End with your findings, most severe first.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "question", "resource": "*", "effect": "deny" }
+      ]
+    }
+  },
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "execute", "resource": "*", "effect": "deny" },
+    { "action": "cd", "resource": "*", "effect": "deny" },
+    { "action": "cancel", "resource": "*", "effect": "deny" },
+    { "action": "classify", "resource": "*", "effect": "deny" },
+    { "action": "todowrite", "resource": "*", "effect": "deny" },
+    { "action": "generate_image", "resource": "*", "effect": "deny" },
+    { "action": "generate_video", "resource": "*", "effect": "deny" },
+    { "action": "machine_*", "resource": "*", "effect": "deny" },
+    { "action": "automation_*", "resource": "*", "effect": "deny" },
+    { "action": "opencode_*", "resource": "*", "effect": "deny" },
+    { "action": "rune_*", "resource": "*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "gh *", "effect": "deny" }
+  ]
+}

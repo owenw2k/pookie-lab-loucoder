@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs a program and its arguments in the sandbox, on the project you are in
+# (docs/sandbox.md). Installed by setup.
+set -euo pipefail
+own="$HOME/.local/share/loucoder"
+root="$(git rev-parse --show-toplevel 2>/dev/null)" \
+  || { echo "opencode: this folder is not a project yet; go to your project's folder, or run git init to make this one" >&2; exit 1; }
+case "$HOME/" in "${root%/}"/*) echo "opencode: $root holds your home folder; start it in a project" >&2; exit 1 ;; esac
+cd "$root"
+mkdir -p /tmp/claude "$own/data"
+
+# Only what is named here gets in, so no token in your shell does. CLAUDECODE
+# tells a script that refuses agents that this is one. The desktop app may not know
+# where Node is, so setup keeps a link to it. What programs write in the home
+# folder goes to the data folder, and bin/ holds our mktemp and the link to Node.
+exec env -i HOME="$HOME" PATH="$own/app/bin:$PATH" USER="${USER:-}" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" COLORTERM="${COLORTERM:-}" \
+  XDG_CONFIG_HOME="$own/app/config" XDG_DATA_HOME="$own/data/data" XDG_STATE_HOME="$own/data/state" XDG_CACHE_HOME="$own/data/cache" \
+  PRE_COMMIT_HOME="$HOME/.cache/pre-commit" npm_config_cache="$own/data/cache/npm" \
+  ANSIBLE_HOME="$own/data/cache/ansible" ANSIBLE_REMOTE_TEMP="$own/data/cache/ansible/tmp" \
+  ANSIBLE_ASYNC_DIR="$own/data/cache/ansible/async" TF_CLI_CONFIG_FILE="$own/app/tofu.rc" CLAUDECODE=1 \
+  OPENCODE_CONFIG="$own/app/opencode.json" OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
+  "$own/app/bin/node" "$own/app/node_modules/.bin/srt" --settings "$own/app/${BOX_SETTINGS:-sandbox.json}" -- "$@"

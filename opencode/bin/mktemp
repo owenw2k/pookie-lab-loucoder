@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# mktemp for the sandbox. The one of macOS makes its files where TMPDIR does not
+# reach and the sandbox refuses, unless it is told a place, so this tells it one.
+set -euo pipefail
+options=()
+name=tmp
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -t) name="${2:?mktemp: -t takes a name}"; shift ;;
+    -d|-q|-u|-dq|-qd|-du|-ud) options+=("$1") ;;
+    # A place, or an option for the real one to answer.
+    *) exec /usr/bin/mktemp ${options[@]+"${options[@]}"} "$@" ;;
+  esac
+  shift
+done
+exec /usr/bin/mktemp ${options[@]+"${options[@]}"} "${TMPDIR:-/tmp}/$name.XXXXXXXXXX"

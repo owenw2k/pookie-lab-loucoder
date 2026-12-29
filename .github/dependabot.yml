@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /opencode
+    schedule: { interval: weekly }
+  - package-ecosystem: pip
+    directory: /pictures
+    schedule: { interval: weekly }
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

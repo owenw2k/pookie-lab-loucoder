@@ -1,0 +1,6 @@
+target-version = "py313"
+line-length = 120
+
+[lint]
+# Beyond its usual rules: the order of imports, likely bugs, old forms and security.
+extend-select = ["I", "B", "UP", "S"]

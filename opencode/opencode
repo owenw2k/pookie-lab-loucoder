@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Starts OpenCode in its sandbox, on the project you are in (docs/sandbox.md). Every
+# option goes to OpenCode. Installed by setup.
+set -euo pipefail
+app="$HOME/.local/share/loucoder/app"
+# Without --standalone OpenCode hands the work to a service outside the sandbox.
+# An editor starts it with acp, which does its own work and takes no such option.
+[ "${1:-}" = acp ] || set -- "$@" --standalone
+exec "$app/boxed" "$app/node_modules/.bin/opencode" "$@"

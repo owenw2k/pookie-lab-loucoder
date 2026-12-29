@@ -1,0 +1,54 @@
+{
+  "network": {
+    "allowedDomains": [
+      "github.com",
+      "*.github.com",
+      "*.githubusercontent.com",
+      "registry.opentofu.org",
+      "*.debian.org",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "registry.npmjs.org"
+    ],
+    "deniedDomains": [],
+    "allowLocalBinding": true,
+    "allowUnixSockets": ["/tmp/claude"]
+  },
+  "filesystem": {
+    "denyRead": [
+      "~",
+      "**/.secrets",
+      "**/.env",
+      "**/.env.*",
+      "**/*.tfstate",
+      "**/*.tfstate.*",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.p12",
+      "**/*.pfx",
+      "**/id_rsa",
+      "**/id_ecdsa",
+      "**/id_ed25519"
+    ],
+    "allowRead": [
+      ".",
+      "**/.env.example",
+      "**/cacert.pem",
+      "**/roots.pem",
+      "**/node_modules/**/*.pem",
+      "**/node_modules/**/*.key",
+      "**/site-packages/**/*.pem",
+      "**/site-packages/**/*.key",
+      "~/.gitconfig",
+      "~/.local/bin",
+      "~/.local/share/uv",
+      "~/.cache/pre-commit",
+      "~/.terraform.d/plugin-cache",
+      "~/.local/share/loucoder/app",
+      "~/.local/share/loucoder/data"
+    ],
+    "allowWrite": [".", "~/.local/share/loucoder/data"],
+    "denyWrite": ["**/.opencode", "**/opencode.json", "**/opencode.jsonc", "**/.claude", ".git/commondir", "*/**/.git", "**/.zed", "**/*.tfstate", "**/*.tfstate.*"]
+  },
+  "allowPty": true
+}

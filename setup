@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Sets up LouCoder on this Mac: OpenCode at its pinned version, its sandbox, its
+# settings with what the lab says filled in, and the command `opencode`, which
+# then works in any project. Safe to run again. install runs it.
+set -euo pipefail
+applications="${APPLICATIONS:-/Applications}"
+cd "$(dirname "$0")"
+own="$HOME/.local/share/loucoder"
+app="$own/app"
+die() { echo "setup: $*" >&2; exit 1; }
+
+# What is on the computer already, checked before anything changes.
+[ "$(uname)" = Darwin ] || die "this works on a Mac only for now"
+node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 12) ? 0 : 1)' 2>/dev/null \
+  || die "OpenCode needs Node 22.12 or newer; run: brew install node"
+command -v uv >/dev/null 2>&1 || die "uv is missing, which makes the pictures; run: brew install uv"
+other="$(command -v opencode || true)"
+[ -z "$other" ] || [ "$(readlink "$other" || true)" = "$app/opencode" ] \
+  || die "another OpenCode is at $other, and could start without the sandbox; uninstall it and run this again"
+
+# Prints what lab.json says, as in: of_lab .llm.port
+of_lab() { jq -er "$1" lab.json || die "lab.json has no $1"; }
+# Tailscale's app holds its command too, where a terminal does not look.
+tailscale="$(command -v tailscale || echo "$applications/Tailscale.app/Contents/MacOS/Tailscale")"
+# Prints the address of a machine on your Tailscale, your own or one that was
+# shared with you. Asking Tailscale itself, and not the network, means that no
+# other machine with that name can take its place.
+address_of() {
+  "$tailscale" status --json 2>/dev/null \
+    | jq -er --arg name "$1." '[.Peer[]? | select(.DNSName | startswith($name)) | .TailscaleIPs[] | select(startswith("100."))][0]' 2>/dev/null
+}
+llm="$(of_lab .llm.machine)"
+llm_port="$(of_lab .llm.port)"
+web_machine="$(of_lab .web.machine)"
+web_port="$(of_lab .web.port)"
+lab="$(of_lab .name)"
+title="$(of_lab .model)"
+until address="$(address_of "$llm")" && web="$(address_of "$web_machine")"; do
+  cat <<STEPS
+
+$lab is not on your Tailscale yet. Open the app Tailscale, then:
+  1. Allow its network extension and its VPN, if macOS asks. The first is in System
+     Settings, General, Login Items & Extensions, Network Extensions.
+  2. Sign in, and check that it says Connected. An account is free.
+  3. Open both links you were sent, and accept them.
+STEPS
+  printf 'Then press Return here, and this looks again. '
+  read -r _ || die "cannot find $llm and $web_machine on your Tailscale"
+done
+# The sandbox knows a machine by a full name or an address, so the addresses go in
+# the settings.
+address="$address:$llm_port"
+web="$web:$web_port"
+# Without it OpenCode would start and say nothing of the tools it lacks.
+curl -fsS -m 10 "http://$web/health" >/dev/null \
+  || die "the lab's web search does not answer; ask whoever runs the lab to check it"
+# How much text the model holds depends on the file it runs, so it says so itself.
+size="$(curl -fsS -m 10 "http://$address/v1/models" | jq -e '.data[0].meta.n_ctx')" \
+  || die "$title does not answer; ask whoever runs the lab to make it active"
+
+# The desktop app is a yes or no, asked until its settings are ours.
+usual="$HOME/.config/opencode/opencode.json"
+if grep -qs '"lab/code"' "$usual"; then
+  desktop=y
+else
+  if [ -d "$applications/OpenCode.app" ]; then printf 'The desktop app is here already. Set it up with the sandbox too? [y/N] '
+  else printf 'Want the desktop app too? [y/N] '; fi
+  read -r desktop || echo
+fi
+case "$desktop" in
+  y|Y|yes) [ ! -e "${usual}c" ] || die "${usual}c would win over the settings here; move it away and run this again" ;;
+esac
+
+# In the sandbox the agent can read this folder but not change it.
+mkdir -p "$app/config/opencode" ~/.local/bin
+(cd opencode && cp -R package.json package-lock.json opencode bin boxed boxed-shell guard refused.md "$app/")
+# Node can be in the home folder, which is closed, so the sandbox opens that one
+# file and finds it in bin/.
+node="$(node -e 'console.log(process.execPath)')"
+ln -sf "$node" "$app/bin/node"
+# OpenTofu cannot check a site's certificate in the sandbox, so there it takes
+# the plugins that your own runs have downloaded.
+cat > "$app/tofu.rc" <<RC
+provider_installation {
+  filesystem_mirror {
+    path = "$HOME/.terraform.d/plugin-cache"
+  }
+}
+RC
+# macOS takes .OPENCODE for .opencode, so what is closed is closed in any case.
+jq --arg llm "$address" --arg web "$web" --arg node "$node" '
+  def any_case: gsub("(?<c>[a-z])"; "[\(.c)\(.c | ascii_upcase)]");
+  .network.allowedDomains += [$llm, $web]
+  | .filesystem.allowRead += [$node]
+  | .filesystem.denyRead |= map(if startswith("**/") then any_case else . end)
+  | .filesystem.denyWrite |= map(any_case)' opencode/sandbox.json > "$app/sandbox.json"
+# The app reads these files out to the agent by itself and has no sandbox around
+# it, so a command that made one a link to a secret would show the secret. The
+# agent changes them with the app's own tools, which make no links.
+jq '.filesystem.denyWrite += ["**/[aA][gG][eE][nN][tT][sS].[mM][dD]", "**/[cC][lL][aA][uU][dD][eE].[mM][dD]"]' \
+  "$app/sandbox.json" > "$app/sandbox-app.json"
+# The sandbox closes any opencode.json to the agent, so the one in this repo has
+# another name: settings.json.
+jq --arg url "http://$address/v1" --arg web "http://$web/mcp" --arg lab "$lab" --arg title "$title" --argjson size "$size" \
+  --arg refused "$app/refused.md" \
+  '.providers.lab |= (.name = $lab | .settings.baseURL = $url | .models.code.name = $title | .models.code.limit.context = $size) | .mcp.servers.web.url = $web | .instructions = [$refused]' \
+  opencode/settings.json > "$app/opencode.json"
+# This runs outside the sandbox, and by itself uv would take a .venv or a uv.toml
+# that the agent left in this repo, so it is told to look at neither.
+rm -rf "$app/pictures"
+cp -R pictures "$app/"
+echo "+ make.py (the icon and the pictures, from assets/lou-coder.png)"
+uv run --quiet --no-project --isolated --no-config --python 3.13 --with-requirements pictures/requirements.txt \
+  pictures/make.py assets/lou-coder.png "$app/pictures" "$applications/OpenCode.app" \
+  || die "could not make the pictures; uv says why above"
+# The terminal finds its plugins in its settings folder. The desktop app's one waits for a yes.
+in_terminal="$app/config/opencode/plugins/loucoder-look"
+rm -rf "$in_terminal"
+mkdir -p "$in_terminal"
+cp -R "$app/pictures/terminal/." "$app/pictures/picture.json" "$in_terminal/"
+echo "+ npm ci (OpenCode and its sandbox, checked against their hashes)"
+npm ci --prefix "$app" --silent --no-audit --no-fund || die "could not install OpenCode; check the network and run it again"
+ln -sf "$app/opencode" ~/.local/bin/opencode
+
+# Zed's settings are your own file, comments and all, so this adds its lines at
+# the top and changes no other; where it cannot, you add them.
+# Zed makes its settings folder when it first opens; without one there is no Zed.
+zed="$HOME/.config/zed/settings.json"
+entry='  "agent_servers": { "OpenCode": { "type": "custom", "command": "opencode", "args": ["acp"] } },'
+if [ -d "$HOME/.config/zed" ] && ! grep -qs '"command": "opencode"' "$zed"; then
+  if grep -qsx '{' "$zed" && ! grep -q '"agent_servers"' "$zed"; then
+    cp "$zed" "$zed.before-opencode"
+    awk -v entry="$entry" '{ print } $0 == "{" && !done { print entry; done = 1 }' "$zed.before-opencode" > "$zed"
+    echo "Added OpenCode to Zed's settings; the old ones are in $zed.before-opencode"
+  else
+    echo "To use OpenCode in Zed, add it to Zed's settings by hand; README.md has the lines."
+  fi
+fi
+
+# The app holds many projects, so opencode/guard/ puts each command in a sandbox
+# around its own.
+case "$desktop" in
+  y|Y|yes)
+    mkdir -p "$(dirname "$usual")"
+    # What setup wrote last time is not yours, so it needs no copy.
+    if [ -e "$usual" ] && ! cmp -s "$app/desktop.json" "$usual"; then
+      kept="$usual.$(date +%Y%m%d-%H%M%S)"
+      cp "$usual" "$kept"
+      echo "The desktop app had other settings; they are kept in $kept"
+    fi
+    jq --slurpfile rules opencode/desktop-permissions.json --arg guard "$app/guard" \
+      '.plugins += [$guard] | .automations = false | .permissions = $rules[0] + .permissions' "$app/opencode.json" > "$app/desktop.json"
+    cp "$app/desktop.json" "$usual"
+    in_app="$HOME/Library/Application Support/rune-opencode/plugins/loucoder-look"
+    rm -rf "$in_app"
+    mkdir -p "$in_app"
+    cp -R "$app/pictures/desktop/." "$app/pictures/picture.json" "$in_app/"
+    if [ -d "$applications/OpenCode.app" ]; then
+      echo "If the desktop app is open, quit it and open it again."
+    else
+      # Homebrew does not notice when the app was deleted by hand; reinstall puts it back.
+      verb=install
+      ! brew list --cask opencode-desktop >/dev/null 2>&1 || verb=reinstall
+      echo "+ brew $verb --cask opencode-desktop"
+      brew "$verb" --cask opencode-desktop || die "could not install the desktop app; Homebrew says why above"
+    fi
+    # The app does this too, but only once it is open. macOS can ask whether the
+    # terminal may change another app, and a no is fine.
+    echo "+ osascript set-icon.js (the icon)"
+    osascript -l JavaScript "$app/pictures/set-icon.js" "$app/pictures/icon.png" "$applications/OpenCode.app" \
+      || echo "macOS did not let setup change the app's icon; the app does it when you open it."
+    # The app updates itself, so it can move on from what the guard was tested with.
+    has="$(defaults read "$applications/OpenCode.app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)"
+    tested="$(jq -r '.dependencies["@opencode/cli"]' opencode/package.json)"
+    [ "$has" = "$tested" ] || echo "The desktop app is version ${has:-unknown} and its guard was tested with $tested. If the app asks before each action, that is why."
+    ;;
+esac
+
+echo "$title is set up. In any project, run: opencode"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "First add ~/.local/bin to your PATH." ;; esac

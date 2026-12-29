@@ -1,0 +1,7 @@
+id = "loucoder-look"
+name = "LouCoder Look"
+version = "1.0.0"
+contract = "1.22"
+description = "Shows Lou on the new chat screen and as the app's icon"
+app = "app.js"
+capabilities = ["process"]

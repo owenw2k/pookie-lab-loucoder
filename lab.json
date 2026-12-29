@@ -1,0 +1,6 @@
+{
+  "name": "PookieLab",
+  "model": "LouCoder",
+  "llm": { "machine": "llm", "port": 8001 },
+  "web": { "machine": "tools-public", "port": 8000 }
+}

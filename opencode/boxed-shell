@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The shell of the agent in OpenCode's desktop app: each command runs in the
+# sandbox, around the project it starts in (docs/sandbox.md). guard/ makes the app use it.
+set -euo pipefail
+# The sandbox starts at the top of the project, so this goes back first.
+# shellcheck disable=SC2016 # the inner bash expands them
+BOX_SETTINGS=sandbox-app.json exec "$(dirname "$0")/boxed" /bin/bash -c 'cd "$0" && exec /bin/bash "$@"' "$PWD" "$@"

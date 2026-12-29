@@ -1,0 +1,10 @@
+{
+  "name": "opencode-pins",
+  "private": true,
+  "description": "The versions of OpenCode and of the sandbox it runs in; setup installs them.",
+  "allowScripts": { "@opencode/cli": true },
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.84",
+    "@opencode/cli": "2.6.7"
+  }
+}
