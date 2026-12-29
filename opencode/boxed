@@ -29,6 +29,6 @@ exec env -i HOME="$HOME" PATH="$own/app/bin:$PATH" USER="${USER:-}" LANG="${LANG
   XDG_CONFIG_HOME="$own/app/config" XDG_DATA_HOME="$own/data/data" XDG_STATE_HOME="$own/data/state" XDG_CACHE_HOME="$own/data/cache" \
   PRE_COMMIT_HOME="$HOME/.cache/pre-commit" npm_config_cache="$own/data/cache/npm" \
   ANSIBLE_HOME="$own/data/cache/ansible" ANSIBLE_REMOTE_TEMP="$own/data/cache/ansible/tmp" \
-  ANSIBLE_ASYNC_DIR="$own/data/cache/ansible/async" TF_CLI_CONFIG_FILE="$own/app/tofu.rc" CLAUDECODE=1 \
+  ANSIBLE_ASYNC_DIR="$own/data/cache/ansible/async" TF_CLI_CONFIG_FILE="$own/app/tofu.rc" TF_PLUGIN_CACHE_DIR="$own/data/cache/tofu" CLAUDECODE=1 \
   OPENCODE_CONFIG="$own/app/opencode.json" OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
   "$own/app/bin/node" "$own/app/node_modules/.bin/srt" --settings "$own/app/${BOX_SETTINGS:-sandbox.json}" -- "$@"
