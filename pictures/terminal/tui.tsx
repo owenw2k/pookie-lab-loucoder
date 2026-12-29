@@ -1,16 +1,17 @@
 /** @jsxImportSource @opentui/solid */
-// Shows the picture at the bottom of the start screen, where the window has room.
+// Shows the picture at the bottom of the start screen, as large as the window allows.
 import { Plugin } from "@opencode/plugin/tui"
 import { NativeImage } from "@opentui/core"
 import { useTerminalDimensions } from "@opentui/solid"
 import { createMemo, onCleanup, Show } from "solid-js"
 import { face } from "./picture.json"
 
-// A character is about twice as tall as it is wide, so this is a square.
-const COLUMNS = 22
-const LINES = 11
+// The picture is this tall where the window has room, less where it does not, and
+// not there at all when so little is left that it would be a blot.
+const MOST_LINES = 11
+const LEAST_LINES = 5
 // The name, the prompt and the line at the bottom, with some room around them.
-const OTHER_LINES = 22
+const OTHER_LINES = 19
 
 const cat = await NativeImage.load(face)
 
@@ -28,15 +29,17 @@ function onColor(color) {
 
 function Picture(props) {
   const terminal = useTerminalDimensions()
+  const lines = () => Math.min(MOST_LINES, terminal().height - OTHER_LINES)
   const picture = createMemo(() => {
     const made = onColor(props.theme.background.base)
     onCleanup(() => made.dispose())
     return made
   })
   return (
-    <Show when={terminal().height >= LINES + OTHER_LINES}>
+    <Show when={lines() >= LEAST_LINES}>
       <box width="100%" alignItems="center" flexShrink={0}>
-        <image source={picture()} fit="fit" protocol="auto" width={COLUMNS} height={LINES} />
+        {/* A character is about twice as tall as it is wide, so this is a square. */}
+        <image source={picture()} fit="fit" protocol="auto" width={lines() * 2} height={lines()} />
       </box>
     </Show>
   )
