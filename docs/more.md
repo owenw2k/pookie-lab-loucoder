@@ -1,6 +1,6 @@
 # What Else There Is
 
-What most people do not need on the first day.
+Using Zed, uninstalling, and running LouCoder on your own lab.
 
 ## Use It in Zed
 
@@ -16,7 +16,7 @@ Pick OpenCode in Zed's Agent Panel. If the installer says to add it by hand, put
 
 In a project, `opencode run "fix the typo in README.md"` does one task and ends.
 
-## Take It Out
+## Uninstall
 
 ```bash
 rm -rf ~/.local/share/loucoder ~/.local/bin/opencode
