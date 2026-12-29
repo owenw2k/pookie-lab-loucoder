@@ -503,7 +503,7 @@ t_temporary_place() {
   "$SETUP" >/dev/null && mkdir "$WORK/scratch" "$WORK/own" && file="$(in_box mktemp "$WORK/own/x.XXXXXX")" && [[ "$file" = "$WORK/own/x."* ]]
 }
 # Every folder that programs would make in the home folder is in the data folder.
-strays() { in_box env | grep -E '^(XDG_[A-Z]*|ANSIBLE_[A-Z_]*|npm_config_cache)=' | grep -vE "=$HOME/.local/share/loucoder/(app/config|data/)"; }
+strays() { in_box env | grep -E '^(XDG_[A-Z]*|ANSIBLE_[A-Z_]*|npm_config_cache|TF_PLUGIN_CACHE_DIR)=' | grep -vE "=$HOME/.local/share/loucoder/(app/config|data/)"; }
 t_programs() {
   opencode_home
   "$SETUP" >/dev/null && [ "$(readlink "$APP/bin/node")" = "$FAKEBIN/node" ] && jq -e --arg node "$FAKEBIN/node" '.filesystem.allowRead | index($node)' "$APP/sandbox.json" >/dev/null || return 1

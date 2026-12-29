@@ -8,9 +8,16 @@ This repo is public, and people run it on their own Macs with one line. `main` i
 - Everything runs in macOS's bash 3.2, and is safe to run twice.
 - A script that cannot do its job stops, and says what failed and what to do next. `setup` checks what it needs before it changes anything.
 - Keep it small. Use a tool that is already here before you add one, and pin what you add.
-- A change to `opencode/sandbox.json` or `opencode/guard/` changes what an agent can do on someone's Mac. The two must agree, and so must `opencode/refused.md`. Say in the pull request what opens or closes.
 - Each behavior has a test that can fail, in `tests/`.
 - Comments say why, in plain words. Say "LLM".
+
+## When a Change Touches the Sandbox
+
+`opencode/sandbox.json`, `opencode/boxed`, `opencode/guard/`, the permissions in `opencode/settings.json` and `opencode/desktop-permissions.json` say what an agent can do on someone's Mac. `install` and `setup` run outside the sandbox. So for a change to any of these:
+
+1. Say in the pull request what it opens and what it closes, in plain words.
+2. Keep the sandbox, the guard, `opencode/refused.md` and [docs/sandbox.md](docs/sandbox.md) the same: each thing that is closed is closed in all of them.
+3. Give the change to a fresh model that has not seen the work, and ask it for ways out of the sandbox. Fix or answer what it finds, and say so in the pull request.
 
 ## Where Things Are
 
