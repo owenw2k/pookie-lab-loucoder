@@ -4,7 +4,7 @@
 
 <h1 align="center">LouCoder</h1>
 
-LouCoder is a coding agent that lives in PookieLab. You ask for something, he reads your project, looks things up on the web, and makes the change. There is no company in the middle: he thinks on a computer in someone's home, and you reach him over a private link.
+LouCoder is a coding agent/self hosted LLM that lives in PookieLab. You ask for something, he reads your project, looks things up on the web, and makes the change.
 
 You talk to him in [OpenCode](https://opencode.ai), as an app or in the terminal. On your Mac he is kept in a sandbox, like any cat near a keyboard: he can touch the project you open, and not the rest of your files.
 
