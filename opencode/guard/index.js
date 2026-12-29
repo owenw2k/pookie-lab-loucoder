@@ -30,9 +30,22 @@ function real(file) {
 }
 const holds = (folder, file) => !path.relative(folder, file).split(path.sep).includes("..")
 
+// Whether a folder is too much to open: what holds the home folder, and without
+// Git, which could undo a mistake, what boxed refuses too. Files in some of those
+// places run by themselves, outside the sandbox.
+const tracked = (folder) =>
+  fs.existsSync(path.join(folder, ".git")) || (folder !== path.dirname(folder) && tracked(path.dirname(folder)))
+function tooMuch(root) {
+  const home = real(os.homedir())
+  if (holds(root, home)) return true
+  if (tracked(root)) return false
+  const place = path.relative(home, root).toLowerCase()
+  return !holds(home, root) || /^(\.|(library|applications)(\/|$)|(desktop|documents|downloads|movies|music|pictures|public)$)/.test(place)
+}
+
 export function check(project, given) {
   const root = real(project)
-  if (holds(root, real(os.homedir()))) throw new Error(`${root} holds the home folder; open a project`)
+  if (tooMuch(root)) throw new Error(`${root} is too much to open; make a folder for your project and open that`)
   const file = real(path.resolve(root, given.replace(/^~(?=\/|$)/, os.homedir())))
   if (!holds(root, file)) throw new Error(`${given} is outside the project`)
   const name = path.relative(root, file).toLowerCase()

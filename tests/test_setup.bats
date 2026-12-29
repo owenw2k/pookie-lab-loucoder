@@ -77,7 +77,7 @@ t_editor() {
 }
 t_editor_no_project() {
   opencode_home
-  "$SETUP" >/dev/null && cd "$HOME" && fails_with "is not a project yet" opencode acp && [ ! -e "$FAKEBIN/args" ]
+  "$SETUP" >/dev/null && cd "$HOME" && fails_with "make a folder for your project" opencode acp && [ ! -e "$FAKEBIN/args" ]
 }
 t_zed_settings() {
   opencode_home
@@ -193,7 +193,7 @@ t_boxed_shell() {
 }
 t_boxed_shell_refuses() {
   opencode_home
-  "$SETUP" >/dev/null && cd "$HOME" && fails_with "is not a project yet" "$APP/boxed-shell" -c "ls" && [ ! -e "$FAKEBIN/args" ]
+  "$SETUP" >/dev/null && cd "$HOME" && fails_with "make a folder for your project" "$APP/boxed-shell" -c "ls" && [ ! -e "$FAKEBIN/args" ]
 }
 
 # Loads the guard as the app does, in the project $PWD/app of a home folder with
@@ -294,11 +294,39 @@ t_shown_open() {
 t_no_guard() {
   jq -e '.[0] == {action: "*", resource: "*", effect: "ask"} and all(.[]; .effect != "allow")' "$REPO_ROOT/opencode/desktop-permissions.json" >/dev/null
 }
-t_no_project() {
+# Prints how OpenCode starts in each folder: with it as the project, or not at all.
+starts_in() {
+  local folder
+  for folder in "$@"; do
+    mkdir -p "$folder" && rm -f "$FAKEBIN/started"
+    (cd "$folder" && opencode >/dev/null 2>&1) || true
+    [ ! -e "$FAKEBIN/started" ] || echo "$folder"
+  done
+}
+OPEN=(my-project Documents/essay Desktop/a/b library-app)
+SHUT=(Library Library/LaunchAgents library/x .config .config/app Applications Desktop Documents Downloads)
+t_no_git() {
   opencode_home
-  "$SETUP" >/dev/null && cd "$HOME" || return 1
-  fails_with "is not a project yet" opencode || return 1
-  git init -q . && fails_with "holds your home folder" opencode && [ ! -e "$FAKEBIN/args" ]
+  "$SETUP" >/dev/null || return 1
+  mkdir -p "$HOME/my-project/deep" && (cd "$HOME/my-project" && opencode) && grep -q "^$HOME/my-project " "$FAKEBIN/started" || return 1
+  [ "$(starts_in "${OPEN[@]/#/$HOME/}")" = "$(printf '%s\n' "${OPEN[@]/#/$HOME/}")" ]
+}
+t_too_much() {
+  opencode_home
+  "$SETUP" >/dev/null || return 1
+  [ -z "$(starts_in "${SHUT[@]/#/$HOME/}" "$WORK/elsewhere" "$HOME" "$WORK")" ] || { starts_in "${SHUT[@]/#/$HOME/}" "$WORK/elsewhere"; return 1; }
+  cd "$HOME/Documents" && fails_with "make a folder for your project" opencode || return 1
+  cd "$HOME" && git init -q . && fails_with "holds your home folder" opencode
+}
+# The guard has the same list, for the files that the app opens itself.
+t_guard_folders() {
+  guard_home
+  local folder
+  for folder in "${OPEN[@]}"; do mkdir -p "$folder" && [ "$(PROJECT="$folder" opened new)" = ok ] || { echo "$folder is shut"; return 1; }; done
+  for folder in "${SHUT[@]}" . ../elsewhere-$$; do mkdir -p "$folder" && [ "$(PROJECT="$folder" opened new)" = no ] || { echo "$folder is open"; return 1; }; done
+  rmdir "../elsewhere-$$"
+  # In Git a folder may have any name.
+  mkdir -p .dotfiles/.git && [ "$(PROJECT=.dotfiles opened new)" = ok ]
 }
 t_setup() {
   opencode_home
@@ -515,7 +543,9 @@ t_shut_name() {
 }
 
 @test "opencode starts in its sandbox on the project it is called from" { t_any_project; }
-@test "it refuses outside a project, and where the project holds the home folder" { t_no_project; }
+@test "it opens a folder without Git too" { t_no_git; }
+@test "without Git it does not open the home folder, its large folders or places whose files run by themselves" { t_too_much; }
+@test "the app's guard keeps to the same folders" { t_guard_folders; }
 @test "setup installs the pinned versions with the LLM's address, and can run again" { t_setup; }
 @test "setup says what to do without the LLM or the network, and adds no command" { t_setup_fails; }
 @test "the settings keep the agent in its project, away from the keys and on the lab's LLM" { t_closed; }
@@ -536,7 +566,7 @@ t_shut_name() {
 @test "a chat holds what the model says it does now" { t_size; }
 @test "a model that is off stops setup before it changes anything" { t_model_off; }
 @test "a command of the desktop app runs in the sandbox, around its own project" { t_boxed_shell; }
-@test "a command outside a project does not run" { t_boxed_shell_refuses; }
+@test "a command in the home folder does not run" { t_boxed_shell_refuses; }
 @test "the guard lets the agent work in its project, and leaves what it does not know to the owner" { t_guard_lets_work; }
 @test "the guard stops every way out of the project" { t_guard_stops; }
 @test "a link that leads out of the project, or to a closed file in it, is not followed" { t_guard_links; }

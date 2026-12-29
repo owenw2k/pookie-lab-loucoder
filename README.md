@@ -1,77 +1,51 @@
-# LouCoder
+<p align="center">
+  <img src="assets/lou-coder.png" alt="Lou, a tabby cat in taped glasses" width="220">
+</p>
 
-A coding agent on your Mac that uses an LLM in someone's home lab instead of a company's: [OpenCode](https://opencode.ai) in a sandbox, already set up. It works in the terminal, in OpenCode's desktop app and in Zed.
+<h1 align="center">LouCoder</h1>
 
-## Install It
+<p align="center">Lou is a cat. He also writes code.</p>
 
-You need a Mac, and someone who shares their lab with you. They send you two links from Tailscale, the private network that connects you to it.
+LouCoder is a coding agent that lives in PookieLab, a home lab named after the other cat. You ask for something, he reads your project, looks things up on the web, and makes the change. There is no company in the middle: he thinks on a computer in someone's home, and you reach him over a private link.
 
-1. Open the app Terminal, paste this line and press Enter:
+You talk to him in [OpenCode](https://opencode.ai), as an app or in the terminal. On your Mac he is kept in a sandbox, like any cat near a keyboard: he can touch the project you open, and not the rest of your files.
+
+## Let Him In
+
+He comes by invitation. You need a Mac and the two links that PookieLab's owner sent you.
+
+1. Open **Terminal**, paste this and press Return:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/owenw2k/pookie-lab-loucoder/main/install | bash
    ```
 
-2. Type your Mac's password if it asks, and press Return. Nothing shows while you type; that is normal. When it says to press Return to go on, do that too.
-3. Tailscale opens. macOS asks to allow its network extension and its VPN; allow both. The first is in System Settings, General, Login Items & Extensions, Network Extensions.
-4. Sign in to Tailscale (an account is free), then open both links you were sent and accept them.
-5. Back in Terminal, press Return. When it asks about the desktop app, type `y` and press Return.
-6. Open the app OpenCode. It asks *Enable plugin "LouCoder Look"?*; press Enable.
+2. Type your Mac's password when it asks. Nothing shows while you type; keep going and press Return. Press it again whenever it says so.
+3. **Tailscale** opens. It is the private link to Lou. Allow what macOS asks for; the first switch is in System Settings, General, Login Items & Extensions, Network Extensions.
+4. Sign in to Tailscale (free), then open both of your links and accept them.
+5. Go back to Terminal and press Return. Say `y` to the desktop app.
+6. Open **OpenCode**. It asks *Enable plugin "LouCoder Look"?* Press Enable, and there he is.
 
-The same line brings LouCoder up to date. Run it again too when it stops working after Homebrew updated Node.
+Paste the same line again to update him, or if he stops waking up.
 
-## Use It
+## Ask Him for Something
 
-LouCoder works in a project: a folder that Git keeps track of. To make a new one, in Terminal:
+Lou works in one folder at a time. Make one for your project, and open it in the OpenCode app; or go there in Terminal and type `opencode`. He does not open all of Documents, Desktop or Downloads at once, but a folder in them is fine. Then try:
 
-```bash
-mkdir ~/my-project
-cd ~/my-project
-git init
-```
+- *Make a web page with a clock that ticks.*
+- *What does this project do? Explain it like I just got here.*
+- *Look up how to add dark mode, then add it.*
 
-- **The app**: open that folder in OpenCode, and ask for something.
-- **The terminal**: go to the folder with `cd`, then run `opencode`. For one task: `opencode run "make a web page with a clock"`.
-- **Zed**: pick OpenCode in the Agent Panel. If the installer says to add it by hand, put this in Zed's settings:
+## House Rules
 
-  ```json
-  "agent_servers": {
-    "OpenCode": { "type": "custom", "command": "opencode", "args": ["acp"] }
-  }
-  ```
+- **Git is his undo button.** In a folder where you once ran `git init`, `/undo` takes back his last change. Anywhere else, what he overwrites is gone.
+- **He does one thing at a time.** If he is slow to look up, someone else is petting him.
+- **Read his work before you run it.** He is good, and he is a cat. The sandbox holds him, not you.
+- **PookieLab can see what you ask.** Your questions go to the lab, and his web searches go out from its home internet and are in its log.
+- **Open only projects you trust.** A project's own `opencode.json` can loosen the rules in the app.
 
-Good to know:
-
-- The LLM does one thing at a time, so you can wait for someone else's task.
-- It changes only the project you open. Read what it changed before you run it. [The Sandbox](docs/sandbox.md) says what it can and cannot do.
-- What you ask goes to the lab, and its web searches go out through the lab's internet and are in its log. Whoever runs the lab could see both.
-- Open only projects you trust: a project's own `opencode.json` can switch the limits off in the app.
-
-## Take It Out
-
-```bash
-rm -rf ~/.local/share/loucoder ~/.local/bin/opencode
-```
-
-This removes the terminal's chats too. If you have the desktop app:
-
-```bash
-brew uninstall --cask opencode-desktop
-rm -rf ~/.config/opencode/opencode.json ~/Library/"Application Support"/rune-opencode/plugins/loucoder-look
-```
-
-In Zed's settings, remove the `OpenCode` lines. The other programs it installed (Homebrew, Git, jq, Node, uv and Tailscale) stay, since you may use them for something else.
-
-## Use It with Your Own Lab
-
-Fork this repo and change [lab.json](lab.json): the names people see, and the machine and port of each part. You need:
-
-- a server that speaks the OpenAI API, serves a model called `code`, and says how much text it holds in `meta.n_ctx`, as llama.cpp does
-- an MCP server at `/mcp` with the tools `search` and `read`, that answers at `/health`
-- both on Tailscale
-
-Then change the address of the repo in [install](install) and here.
+[The Sandbox](docs/sandbox.md) says exactly what he can and cannot reach. [What Else There Is](docs/more.md) has Zed, how to take LouCoder out again, and how to run one on a lab of your own.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The drawing of Lou in `assets/` is not: all rights to it are reserved, so put a picture of your own there in a fork.
+The code is [MIT](LICENSE). Lou is not: all rights to his drawing are reserved.

@@ -35,7 +35,7 @@ print(*("%02x%02x%02x%02x" % icon.getpixel(tuple(map(int, place.split(",")))) fo
 PY
 }
 t_made() {
-  made && [ "$(icon_at 512,512 512,110 2,2)" = "ff0000ff ffffffff ffffff00" ] || { icon_at 512,512 512,110 2,2; return 1; }
+  made && [ "$(icon_at 512,512 512,110 2,2)" = "ff0000ff 1c1c1eff 1c1c1e00" ] || { icon_at 512,512 512,110 2,2; return 1; }
   jq -e --arg made "$WORK" '.icon == [$made + "/set-icon.js", $made + "/icon.png", "/Demo.app"] and (.face | startswith("data:image/png;base64,"))' picture.json >/dev/null
 }
 # The app asks again whether to run a plugin whose files have changed.
@@ -82,6 +82,6 @@ t_terminal_shows() { made && grep -q 'before: "home.footer"' terminal/tui.tsx &&
 @test "a chat under way does not show it" { t_app_under_way; }
 @test "the app gives itself the icon when it starts" { t_app_icon; }
 @test "when macOS refuses the icon, the app says so in its log" { t_app_icon_refused; }
-@test "one picture gives the icon on white and what the app and the terminal show" { t_made; }
+@test "one picture gives the icon on dark gray and what the app and the terminal show" { t_made; }
 @test "the same picture gives the same files" { t_made_same; }
 @test "a file that is no picture stops it" { t_not_made; }
