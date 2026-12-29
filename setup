@@ -133,7 +133,7 @@ if [ -d "$HOME/.config/zed" ] && ! grep -qs '"command": "opencode"' "$zed"; then
     awk -v entry="$entry" '{ print } $0 == "{" && !done { print entry; done = 1 }' "$zed.before-opencode" > "$zed"
     echo "Added OpenCode to Zed's settings; the old ones are in $zed.before-opencode"
   else
-    echo "To use OpenCode in Zed, add it to Zed's settings by hand; README.md has the lines."
+    echo "To use OpenCode in Zed, add it to Zed's settings by hand; docs/more.md has the lines."
   fi
 fi
 

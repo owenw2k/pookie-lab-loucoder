@@ -3,9 +3,21 @@
 # (docs/sandbox.md). Installed by setup.
 set -euo pipefail
 own="$HOME/.local/share/loucoder"
-root="$(git rev-parse --show-toplevel 2>/dev/null)" \
-  || { echo "opencode: this folder is not a project yet; go to your project's folder, or run git init to make this one" >&2; exit 1; }
-case "$HOME/" in "${root%/}"/*) echo "opencode: $root holds your home folder; start it in a project" >&2; exit 1 ;; esac
+# The project is the Git repo you are in, or else the folder itself.
+home="$(cd "$HOME" && pwd -P)"
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || root=""
+if [ -z "$root" ]; then
+  root="$(pwd -P)"
+  # Without Git nothing can be undone, and files in some places run by themselves,
+  # outside the sandbox. opencode/guard/ has the same list for the desktop app.
+  case "$(tr '[:upper:]' '[:lower:]' <<< "${root#"$home"/}")" in
+    /*|.*|library|library/*|applications|applications/*|desktop|documents|downloads|movies|music|pictures|public)
+      echo "opencode: it does not open all of $root; make a folder for your project, such as ~/my-project, and start it there" >&2
+      exit 1
+      ;;
+  esac
+fi
+case "$home/" in "${root%/}"/*) echo "opencode: $root holds your home folder; make a folder for your project, such as ~/my-project, and start it there" >&2; exit 1 ;; esac
 cd "$root"
 mkdir -p /tmp/claude "$own/data"
 

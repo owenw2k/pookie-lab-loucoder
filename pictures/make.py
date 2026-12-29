@@ -16,6 +16,7 @@ ICON = 1024
 MARGIN = 100
 CORNER = 185
 CAT_IN_SQUARE = 0.86
+BACKGROUND = "#1c1c1e"
 # Sharp on a dense screen, both in the app and in a terminal that shows pictures.
 FACE = 384
 
@@ -38,7 +39,7 @@ def icon(cat: Image.Image) -> Image.Image:
         CORNER * large,
         fill=255,
     )
-    made = Image.new("RGBA", (ICON, ICON), "white")
+    made = Image.new("RGBA", (ICON, ICON), BACKGROUND)
     made.putalpha(shape.resize((ICON, ICON), Image.Resampling.LANCZOS))
     head = fitted(cat, round((ICON - 2 * MARGIN) * CAT_IN_SQUARE))
     made.alpha_composite(head, ((ICON - head.width) // 2, (ICON - head.height) // 2))

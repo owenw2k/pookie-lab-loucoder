@@ -6,7 +6,8 @@ An LLM can be misled, for example by a page it reads, and OpenCode's own permiss
 
 ## What It May Do
 
-- **Files**: it changes only the project it is started in, and a folder of its own for chats and temporary files, which all projects share. It cannot read the rest of the home folder apart from a few tools, nor files that hold secrets, such as `.env` files, private keys and anything in a folder named `.secrets`. A secret in a file with an ordinary name it can read, so keep none in a project.
+- **Files**: it changes only the project it is started in (the Git repo, or else the folder), and a folder of its own for chats and temporary files, which all projects share. It cannot read the rest of the home folder apart from a few tools, nor files that hold secrets, such as `.env` files, private keys and anything in a folder named `.secrets`. A secret in a file with an ordinary name it can read, so keep none in a project.
+- **What it does not open**: the home folder itself, and without Git also not all of Documents, Desktop, Downloads and the like at once, since nothing could undo a mistake there. Nor `Library`, `Applications` and hidden folders, since files there can run by themselves, outside the sandbox.
 - **Network**: its commands reach the lab, and the sites in the list, which code and packages come from.
 - **The web**: it searches with `web_search` and reads a page with `web_read`. The lab opens only links that a search or a page has shown, so for a link of yours, tell the agent to search for the page.
 - **Keys**: it cannot reach the program that holds your SSH keys, and gets no token from your shell, so it can neither push nor log in anywhere. It can read `~/.gitconfig`, so keep no token in that file.
