@@ -117,6 +117,16 @@ t_desktop_deleted() {
   "$SETUP" <<< y >/dev/null && rm -r "$APPLICATIONS/OpenCode.app" && "$SETUP" >/dev/null || return 1
   [ -d "$APPLICATIONS/OpenCode.app" ] && [ "$(tail -1 "$FAKEBIN/desktop")" = "reinstall --cask opencode-desktop" ]
 }
+# A read outside the project is a no at once in the terminal, and in the app a
+# question the owner answers once, with no yes saved for the next one.
+t_outside_read() {
+  opencode_home
+  "$SETUP" <<< y >/dev/null || return 1
+  jq -e '(.permissions | index({action: "external_directory", resource: "*", effect: "deny"})) != null
+    and (.policies | index({action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"})) != null' "$APP/opencode.json" >/dev/null || return 1
+  jq -e '(.permissions | index({action: "external_directory", resource: "*", effect: "ask"})) != null
+    and (.permissions | index({action: "external_directory", resource: "*", effect: "deny"})) == null' "$HOME/.config/opencode/opencode.json"
+}
 t_version_same() {
   opencode_home
   out="$("$SETUP" <<< y)" && ! grep -q "was tested with" <<< "$out"
@@ -237,6 +247,42 @@ t_guard_links() {
   for path in src/out src/out/secret src/out/new src/one src/lost src/hooks/pre-commit; do
     [ "$(opened "$path")" = no ] || { echo "$path is open"; return 1; }
   done
+}
+# In the app, a read or a listing outside the project goes to the owner, one at
+# a time; a secret goes to no one, and the other tools keep their no.
+t_guard_asks() {
+  guard_home || return 1
+  touch other/.env other/key.pem
+  [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "../other"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "../other/secret"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "~/other"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "../other", "pattern": "*"}, "tool": "glob"}, {"hook": "tool.execute.before", "input": {"pattern": "**"}, "tool": "glob"}]' | paste -sd ' ' -)" = "ok ok ok ok ok" ] || return 1
+  [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "../other/.env"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "../other/key.pem"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "../other"}, "tool": "edit"}, {"hook": "tool.execute.before", "input": {"path": "../other/x"}, "tool": "write"}, {"hook": "tool.execute.before", "input": {"workdir": "../other"}, "tool": "shell"}, {"hook": "tool.execute.before", "input": {"directory": "../other"}, "tool": "cd"}, {"hook": "tool.execute.before", "input": {"path": "../other"}}]' | paste -sd ' ' -)" = "no no no no no no no" ]
+  [ "$(guard '[{"hook": "permission.evaluate", "action": "external_directory", "effect": "ask"}]')" = ask ]
+}
+# A link inside the project that leads out is a no for a read and a listing too:
+# the app would not ask about it, and the file would come back all the same.
+t_guard_link_asks() {
+  guard_home || return 1
+  [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "src/out"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/one"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/out", "pattern": "*"}, "tool": "glob"}, {"hook": "tool.execute.before", "input": {"path": "src/lost"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/out/secret"}, "tool": "read"}]' | paste -sd ' ' -)" = "no no no no no" ]
+}
+# A patch says its paths in its text, and an outside one is a no, not a question.
+t_guard_patch() {
+  guard_home || return 1
+  inside='*** Begin Patch
+*** Add File: src/inside.txt
++one
+*** End Patch'
+  moved='*** Begin Patch
+*** Update File: src/a
+*** Move to: ../other/moved
+*** End Patch'
+  added='*** Add File: ../other/new.txt
++x
+*** End Patch'
+  [ "$(guard "$(jq -cn --arg inside "$inside" --arg moved "$moved" --arg added "$added" '[
+    {hook: "tool.execute.before", tool: "patch", input: {patchText: $inside}},
+    {hook: "tool.execute.before", tool: "patch", input: {patchText: $moved}},
+    {hook: "tool.execute.before", tool: "patch", input: {patchText: $added}},
+    {hook: "tool.execute.before", input: {patchText: $added}}
+  ]')" | paste -sd ' ' -)" = "ok no no no" ]
 }
 # Files that hold secrets, each as the agent could name it in a project.
 SECRETS=(.secrets/a.toml src/.secrets/a.toml infra/terraform.tfstate infra/terraform.tfstate.backup .env src/.env.local .env.production src/a.pem src/a.key src/a.p12 src/a.pfx src/id_rsa src/id_ecdsa src/id_ed25519)
@@ -408,7 +454,7 @@ open_doors() {
   done
   jq -e '.filesystem.allowWrite == [".", "~/.local/share/loucoder/data"]' "$sandbox" >/dev/null || echo "more than the project can be changed"
   jq -e '.network | .allowUnixSockets == ["/tmp/claude"] and (has("allowAllUnixSockets") | not)' "$sandbox" >/dev/null || echo "the SSH keys can be reached"
-  jq -e '.policies == [{action: "provider.use", resource: "*", effect: "deny"}, {action: "provider.use", resource: "lab", effect: "allow"}]' "$1/settings.json" >/dev/null || echo "another provider can be used"
+  jq -e '.policies == [{action: "provider.use", resource: "*", effect: "deny"}, {action: "provider.use", resource: "lab", effect: "allow"}, {action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"}]' "$1/settings.json" >/dev/null || echo "another provider can be used, or a yes could be saved for the next read"
 }
 t_closed() { out="$(open_doors "$REPO_ROOT/opencode")"; [ -z "$out" ] || { echo "$out"; return 1; }; }
 t_opened() {
@@ -560,6 +606,7 @@ t_shut_name() {
 @test "settings that would win over these stop it, and a failed install says so" { t_desktop_fails; }
 @test "an app that is there already keeps its settings until a yes, and a copy after it" { t_desktop_already; }
 @test "an app that was deleted by hand comes back" { t_desktop_deleted; }
+@test "the terminal refuses a read outside the project, and the app asks, saving no yes" { t_outside_read; }
 @test "setup runs again over its own command" { t_ready; }
 @test "another system, an old Node or another OpenCode stops it before anything changes" { t_not_ready; }
 @test "OpenCode shows the labels of the lab and the model" { t_labels; }
@@ -570,6 +617,9 @@ t_shut_name() {
 @test "the guard lets the agent work in its project, and leaves what it does not know to the owner" { t_guard_lets_work; }
 @test "the guard stops every way out of the project" { t_guard_stops; }
 @test "a link that leads out of the project, or to a closed file in it, is not followed" { t_guard_links; }
+@test "a read or a listing outside the project asks the owner in the app, one at a time" { t_guard_asks; }
+@test "a link that leads out is a no for a read, not a question" { t_guard_link_asks; }
+@test "a patch outside the project is a no, not a question" { t_guard_patch; }
 @test "without the guard the app asks before each action" { t_no_guard; }
 @test "setup says nothing about the version the guard was tested with" { t_version_same; }
 @test "setup says so when the desktop app has another version" { t_version_other; }

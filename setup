@@ -148,8 +148,10 @@ case "$desktop" in
       cp "$usual" "$kept"
       echo "The desktop app had other settings; they are kept in $kept"
     fi
+    # The app asks the owner about each read outside the project, where the
+    # terminal says no at once, so the terminal's line does not travel.
     jq --slurpfile rules opencode/desktop-permissions.json --arg guard "$app/guard" \
-      '.plugins += [$guard] | .automations = false | .permissions = $rules[0] + .permissions' "$app/opencode.json" > "$app/desktop.json"
+      '.plugins += [$guard] | .automations = false | .permissions = $rules[0] + (.permissions | map(select(.action != "external_directory")))' "$app/opencode.json" > "$app/desktop.json"
     cp "$app/desktop.json" "$usual"
     in_app="$HOME/Library/Application Support/rune-opencode/plugins/loucoder-look"
     rm -rf "$in_app"

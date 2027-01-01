@@ -22,7 +22,8 @@
   },
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "lab", "effect": "allow" }
+    { "action": "provider.use", "resource": "lab", "effect": "allow" },
+    { "action": "experimental.permission.save", "resource": "external_directory:*", "effect": "deny" }
   ],
   "plugins": ["-opencode.browser", "-opencode.config.compatibility"],
   "skills": [".claude/skills"],
@@ -53,6 +54,7 @@
     { "action": "opencode_*", "resource": "*", "effect": "deny" },
     { "action": "rune_*", "resource": "*", "effect": "deny" },
     { "action": "shell", "resource": "git push *", "effect": "deny" },
-    { "action": "shell", "resource": "gh *", "effect": "deny" }
+    { "action": "shell", "resource": "gh *", "effect": "deny" },
+    { "action": "external_directory", "resource": "*", "effect": "deny" }
   ]
 }

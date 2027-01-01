@@ -1,5 +1,5 @@
 [
   { "action": "*", "resource": "*", "effect": "ask" },
-  { "action": "external_directory", "resource": "*", "effect": "deny" },
+  { "action": "external_directory", "resource": "*", "effect": "ask" },
   { "action": "grep", "resource": "*", "effect": "deny" }
 ]
