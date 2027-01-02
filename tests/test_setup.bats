@@ -123,7 +123,8 @@ t_outside_read() {
   opencode_home
   "$SETUP" <<< y >/dev/null || return 1
   jq -e '(.permissions | index({action: "external_directory", resource: "*", effect: "deny"})) != null
-    and (.policies | index({action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"})) != null' "$APP/opencode.json" >/dev/null || return 1
+    and (.policies | index({action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"})) != null
+    and (.policies | index({action: "experimental.permission.save", resource: "read:/*", effect: "deny"})) != null' "$APP/opencode.json" >/dev/null || return 1
   jq -e '(.permissions | index({action: "external_directory", resource: "*", effect: "ask"})) != null
     and (.permissions | index({action: "external_directory", resource: "*", effect: "deny"})) == null' "$HOME/.config/opencode/opencode.json"
 }
@@ -262,6 +263,37 @@ t_guard_asks() {
 t_guard_link_asks() {
   guard_home || return 1
   [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "src/out"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/one"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/out", "pattern": "*"}, "tool": "glob"}, {"hook": "tool.execute.before", "input": {"path": "src/lost"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "src/out/secret"}, "tool": "read"}]' | paste -sd ' ' -)" = "no no no no no" ]
+}
+# The project is a subfolder of its repo: the app counts the whole repo as inside
+# and asks nothing about it, so a read elsewhere in the repo is a no.
+t_guard_repo() {
+  guard_home || return 1
+  touch app/notes
+  [ "$(PROJECT=app/src guard '[{"hook": "tool.execute.before", "input": {"path": "../notes"}, "tool": "read"}]')" = no ] || return 1
+  # A .git made after the app opened the project does not hide the repo.
+  mkdir app/src/.git
+  [ "$(PROJECT=app/src guard '[{"hook": "tool.execute.before", "input": {"path": "../notes"}, "tool": "read"}]')" = no ]
+}
+# A link named outside the project: the question would name the link, not the file
+# it leads to, so it is a no.
+t_guard_link_outside() {
+  guard_home || return 1
+  ln -s "$HOME/other/secret" other/link
+  [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "../other/link"}, "tool": "read"}]')" = no ]
+}
+# A hidden file or folder in the home, and anything under the home's Library, are
+# a no without a question, since a question names a place, not the file in it.
+t_guard_home_no() {
+  guard_home || return 1
+  touch "$HOME/.hidden"
+  mkdir -p "$HOME/Library/Sub" && touch "$HOME/Library/Sub/thing"
+  [ "$(guard '[{"hook": "tool.execute.before", "input": {"path": "../.hidden"}, "tool": "read"}, {"hook": "tool.execute.before", "input": {"path": "../Library/Sub/thing"}, "tool": "read"}]' | paste -sd ' ' -)" = "no no" ]
+}
+# A read named by its full path is left to the owner, so they see the exact file;
+# the rest of what it knows it lets through. OpenCode gives the paths as a list.
+t_guard_eval_read() {
+  guard_home || return 1
+  [ "$(guard '[{"hook":"permission.evaluate","action":"read","effect":"ask","resources":["/x/y"]},{"hook":"permission.evaluate","action":"read","effect":"ask","resources":["src/a"]},{"hook":"permission.evaluate","action":"edit","effect":"ask","resources":["/x/y"]}]' | paste -sd ' ' -)" = "ask allow allow" ]
 }
 # A patch says its paths in its text, and an outside one is a no, not a question.
 t_guard_patch() {
@@ -454,7 +486,7 @@ open_doors() {
   done
   jq -e '.filesystem.allowWrite == [".", "~/.local/share/loucoder/data"]' "$sandbox" >/dev/null || echo "more than the project can be changed"
   jq -e '.network | .allowUnixSockets == ["/tmp/claude"] and (has("allowAllUnixSockets") | not)' "$sandbox" >/dev/null || echo "the SSH keys can be reached"
-  jq -e '.policies == [{action: "provider.use", resource: "*", effect: "deny"}, {action: "provider.use", resource: "lab", effect: "allow"}, {action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"}]' "$1/settings.json" >/dev/null || echo "another provider can be used, or a yes could be saved for the next read"
+  jq -e '.policies == [{action: "provider.use", resource: "*", effect: "deny"}, {action: "provider.use", resource: "lab", effect: "allow"}, {action: "experimental.permission.save", resource: "external_directory:*", effect: "deny"}, {action: "experimental.permission.save", resource: "read:/*", effect: "deny"}]' "$1/settings.json" >/dev/null || echo "another provider can be used, or a yes could be saved for the next read"
 }
 t_closed() { out="$(open_doors "$REPO_ROOT/opencode")"; [ -z "$out" ] || { echo "$out"; return 1; }; }
 t_opened() {
@@ -619,6 +651,10 @@ t_shut_name() {
 @test "a link that leads out of the project, or to a closed file in it, is not followed" { t_guard_links; }
 @test "a read or a listing outside the project asks the owner in the app, one at a time" { t_guard_asks; }
 @test "a link that leads out is a no for a read, not a question" { t_guard_link_asks; }
+@test "a read elsewhere in the project's repo is a no, since the app counts it as inside" { t_guard_repo; }
+@test "a link named outside the project is a no, since it would name the wrong place" { t_guard_link_outside; }
+@test "a hidden file in the home or under its Library is a no, not a question" { t_guard_home_no; }
+@test "a read by its full path is left to the owner, so they see the exact file" { t_guard_eval_read; }
 @test "a patch outside the project is a no, not a question" { t_guard_patch; }
 @test "without the guard the app asks before each action" { t_no_guard; }
 @test "setup says nothing about the version the guard was tested with" { t_version_same; }

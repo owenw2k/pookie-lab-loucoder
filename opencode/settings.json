@@ -23,7 +23,8 @@
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
     { "action": "provider.use", "resource": "lab", "effect": "allow" },
-    { "action": "experimental.permission.save", "resource": "external_directory:*", "effect": "deny" }
+    { "action": "experimental.permission.save", "resource": "external_directory:*", "effect": "deny" },
+    { "action": "experimental.permission.save", "resource": "read:/*", "effect": "deny" }
   ],
   "plugins": ["-opencode.browser", "-opencode.config.compatibility"],
   "skills": [".claude/skills"],

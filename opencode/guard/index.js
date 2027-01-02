@@ -29,14 +29,23 @@ function real(file) {
   }
 }
 const holds = (folder, file) => !path.relative(folder, file).split(path.sep).includes("..")
+const home = real(os.homedir())
 
 // Whether a folder is too much to open: what holds the home folder, and without
 // Git, which could undo a mistake, what boxed refuses too. Files in some of those
 // places run by themselves, outside the sandbox.
 const tracked = (folder) =>
   fs.existsSync(path.join(folder, ".git")) || (folder !== path.dirname(folder) && tracked(path.dirname(folder)))
+// The top of the outermost repo that holds a folder, or the folder itself without
+// one. The app counts the repo as inside the project and asks about nothing in it.
+// It looked when it opened the project, so a .git made since must not hide a repo
+// further up.
+function repoRoot(folder, top = folder) {
+  if ([".git", ".hg"].some((name) => fs.existsSync(path.join(folder, name)))) top = folder
+  const up = path.dirname(folder)
+  return up === folder ? top : repoRoot(up, top)
+}
 function tooMuch(root) {
-  const home = real(os.homedir())
   if (holds(root, home)) return true
   if (tracked(root)) return false
   const place = path.relative(home, root).toLowerCase()
@@ -57,10 +66,18 @@ export function check(project, given, ask) {
   // once it leads out of it, so a secret stays closed either way.
   if (isClosed((outside ? file : path.relative(root, file)).toLowerCase()))
     throw new Error(`${given} is closed to the agent`)
-  // A path outside by its name is a question to the owner, for a read or a
-  // listing, since the app asks about it and a yes is for that one only. A link
-  // inside the project leads out without that question, so it is a no.
-  if (outside && (holds(root, where) || !ask)) throw new Error(`${given} is outside the project`)
+  if (!outside) return
+  // A change is a no. A read or a listing is a question only where the app would
+  // ask about it: not through a link, which would name the wrong place, and not
+  // elsewhere in the project's repo, which the app counts as inside and asks
+  // nothing about. A yes is for that one read only.
+  if (!ask || where !== file || holds(repoRoot(root), file)) throw new Error(`${given} is outside the project`)
+  // The home's hidden files and folders, and its Library, hold keys and settings,
+  // and a question names a place, not the file in it, so they are a no too.
+  if (holds(home, file)) {
+    const parts = path.relative(home, file).toLowerCase().split(path.sep)
+    if (parts[0] === "library" || parts.some((part) => part.startsWith("."))) throw new Error(`${given} is closed to the agent`)
+  }
 }
 
 export default {
@@ -85,7 +102,11 @@ export default {
       call.shell = shell
     })
     await ctx.permission.hook("evaluate", (asked) => {
-      if (asked.effect === "ask" && allowed.includes(asked.action)) asked.effect = "allow"
+      // The app names a file in the project from the project, and one outside by
+      // its full path. The first question about that one names only its folder, so
+      // this leaves the second to the owner, which names the file.
+      const named = asked.action === "read" && asked.resources.some((one) => path.isAbsolute(one))
+      if (asked.effect === "ask" && allowed.includes(asked.action) && !named) asked.effect = "allow"
     })
   },
 }
